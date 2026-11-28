@@ -32,7 +32,8 @@ export async function runCli(io, { game = null, caseId = 'ashcroft', listCases =
   }
   io.write(`\n${investigation.data.title}\n${investigation.data.victim.description}\n`);
   const preview = investigation.getCaseMode?.() === 'preview';
-  io.write(preview ? 'Preview objective: inspect both boathouse records, question Mara and Owen, and use an available evidence question. This excerpt has no murder verdict. Continue exploring after the repair explanation.\n'
+  const physical = investigation.data.investigationStage === 'physical';
+  io.write(physical ? 'Physical investigation: explore the station and meet the witnesses. Final accusations are unavailable.\n' : preview ? 'Preview objective: inspect both boathouse records, question Mara and Owen, and use an available evidence question. This excerpt has no murder verdict. Continue exploring after the repair explanation.\n'
     : `One of the ${caseId === 'ashcroft' ? 'three' : investigation.data.suspects.filter(person => person.accusationEligible !== false).length} suspects is the murderer. Inspect evidence, ask questions, then make one final accusation.\n`);
   let running = true;
   while (running) {
@@ -43,12 +44,14 @@ export async function runCli(io, { game = null, caseId = 'ashcroft', listCases =
     }
     const view = investigation.getPublicView();
     io.write(`\nCurrent room: ${view.rooms.find((room) => room.id === view.currentLocationId).name}\n`);
-    io.write(`\n1. Question a suspect\n2. Inspect evidence\n3. Show example questions\n${preview ? '4. Final accusation unavailable in this preview' : '4. Make an accusation'}\n5. Quit\n6. Travel to another room\n7. Review inspected evidence\n`);
+    const room = view.rooms.find(item => item.id === view.currentLocationId);
+    if (room.description) io.write(room.description + '\n');
+    io.write(`\n1. Question a suspect\n2. Inspect evidence\n3. Show example questions\n${physical ? '4. Final accusation unavailable' : preview ? '4. Final accusation unavailable in this preview' : '4. Make an accusation'}\n5. Quit\n6. Travel to another room\n7. Review inspected evidence\n`);
     const action = (await io.ask('Choose an action: ')).trim();
     if (action === '1') await questionSuspect(io, investigation);
     else if (action === '2') await inspectEvidence(io, investigation);
-    else if (action === '3') io.write(`${(preview ? view.dialogue.conversations.flatMap((conversation) => conversation.options.map((option) => option.label)) : caseId === 'ashcroft' ? exampleQuestions : Object.values(topicQuestions)).map((question) => `- ${question}`).join('\n')}\n`);
-    else if (action === '4') { if (preview) io.write(`${investigation.resolveAccusation(null, true).text}\n`); else running = await accuse(io, investigation); }
+    else if (action === '3') io.write(`${(preview || physical ? view.dialogue.conversations.flatMap((conversation) => conversation.options.map((option) => option.label)) : caseId === 'ashcroft' ? exampleQuestions : Object.values(topicQuestions)).map((question) => `- ${question}`).join('\n')}\n`);
+    else if (action === '4') { if (preview || physical) io.write(`${investigation.resolveAccusation(null, true).text}\n`); else running = await accuse(io, investigation); }
     else if (action === '5') { io.write('Investigation closed.\n'); running = false; }
     else if (action === '6') await travel(io, investigation);
     else if (action === '7') {
@@ -71,6 +74,7 @@ async function chooseSuspect(io, investigation, local = false) {
 async function questionSuspect(io, investigation) {
   const suspect = await chooseSuspect(io, investigation, true);
   if (!suspect) return io.write('Please choose a valid suspect number.\n');
+  if (investigation.data.investigationStage === 'physical') io.write(suspect.dossier.background + '\n');
   const question = await io.ask(`Ask ${suspect.name} (or /choices, /statements): `);
   let answer;
   if (['/choices', '/statements'].includes(question.trim())) {
@@ -106,14 +110,21 @@ async function chooseInterviewAction(io, options) {
 }
 
 async function inspectEvidence(io, investigation) {
-  const choices = investigation.listEvidence().filter((clue) => clue.locationId === investigation.getLocationContext().locationId);
+  const records = investigation.listEvidence().filter((clue) => clue.locationId === investigation.getLocationContext().locationId);
+  const choices = records.flatMap(record => (record.hotspots ?? [record.name]).map((name, index) => ({ id: record.id, name, index })));
   if (!choices.length) return io.write('There is no evidence to inspect here.\n');
   choices.forEach((evidence, index) => io.write(`${index + 1}. ${evidence.name}\n`));
   const value = Number((await io.ask('Choose evidence to inspect: ')).trim());
   const selected = choices[value - 1];
+  const prior = selected && investigation.receivedObservations().find(item => item.id === selected.id);
+  if (prior && records.some(item => item.id === selected.id && item.hotspots)) return io.write(selected.name + ': ' + prior.description.split('\n\n')[selected.index] + '\n');
   const evidence = selected ? investigation.inspectEvidence(selected.id) : null;
   if (evidence?.kind === 'error') return io.write(`${evidence.text}\n`);
-  io.write(evidence ? `${evidence.name}: ${evidence.description}\n` : 'Please choose a valid evidence number.\n');
+  if (!evidence) return io.write('Please choose a valid evidence number.\n');
+  const description = evidence.hotspots?.length > 1
+    ? evidence.description.split('\n\n').map((part, i) => evidence.hotspots[i] + ': ' + part).join('\n')
+    : evidence.description;
+  io.write(`${evidence.name}: ${description}\n`);
 }
 
 async function travel(io, investigation) {

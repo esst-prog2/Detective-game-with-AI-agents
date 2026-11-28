@@ -86,6 +86,12 @@ const text = (s, max = 1200) => typeof s === 'string' && s.trim().length > 0 && 
 const vector = (v, baseline = false) => Array.isArray(v) && v.length === 3
   && v.every((n) => Number.isInteger(n) && n >= (baseline ? 0 : -4) && n <= 4);
 
+export function introductionSubjects(data) {
+  return data.investigationStage === 'physical'
+    ? { subjects: data.suspects.map(({ id }) => ({ suspectId: id, topics: ['relationship_with_victim'] })) }
+    : null;
+}
+
 export function previewSubjects(profile, data) {
   if (!profile || typeof profile !== 'object' || Object.keys(profile).length !== 1 || !Array.isArray(profile.subjects)
     || profile.subjects.length !== data.suspects.length || profile.subjects.length > 64) return null;

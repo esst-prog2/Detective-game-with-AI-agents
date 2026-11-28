@@ -1,6 +1,6 @@
 import { TOPICS } from '../data/case.js';
 import { validateSpatialData } from '../game.js';
-import { validateDialogueCatalog, freezeCatalog, previewSubjects } from '../data/dialogue-catalog.js';
+import { validateDialogueCatalog, freezeCatalog, previewSubjects, introductionSubjects } from '../data/dialogue-catalog.js';
 import { validateAuthoredPerformances } from '../authored-performances.js';
 
 export const isCaseId = (id) => typeof id === 'string' && id.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
@@ -30,7 +30,8 @@ export function validateCasePackage(definition) {
       || !text(definition.publicMetadata.title) || [...definition.publicMetadata.title].length > 200) return ['Invalid case package.'];
     const { data, catalog, solution } = definition;
     const preview = definition.mode === 'preview';
-    const subjects = preview ? previewSubjects(definition.previewProfile, data) : null;
+    const profile = preview ? definition.previewProfile : introductionSubjects(data);
+    const subjects = profile ? previewSubjects(profile, data) : null;
     if (preview ? !subjects || Object.hasOwn(definition, 'solution') || Object.hasOwn(definition, 'privateCanon')
       || Object.keys(data).some((key) => !['title', 'victim', 'rooms', 'locations', 'initialLocationId', 'suspects', 'evidence'].includes(key))
       || data.suspects.some((npc) => Object.keys(npc.responses ?? {}).some((topic) => !subjects.get(npc.id)?.includes(topic)))
@@ -43,7 +44,7 @@ export function validateCasePackage(definition) {
         || !Array.isArray(npc.privateFacts) || !npc.privateFacts.every(text) || !npc.permittedLie
         || (subjects?.get(npc.id) ?? TOPICS).some((topic) => !text(npc.responses?.[topic]?.approvedContent) || !text(npc.responses?.[topic]?.fallbackText)))) return ['Invalid case data.'];
     if (catalog.schemaVersion === 2 && catalog.policy?.caseId !== definition.id) return ['Invalid disclosure case identity.'];
-    if (validateDialogueCatalog(catalog, data, preview ? definition.previewProfile : null).length || validateAuthoredPerformances(catalog).length
+    if (validateDialogueCatalog(catalog, data, profile).length || validateAuthoredPerformances(catalog).length
       || catalog.profiles.length !== data.suspects.length
       || data.suspects.some((npc) => !catalog.profiles.some((p) => p.suspectId === npc.id))) return ['Invalid case dialogue.'];
     // The raw engine's historical Ashcroft ending guard must not attach to another package.

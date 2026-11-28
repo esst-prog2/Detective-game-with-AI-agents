@@ -367,3 +367,9 @@ The demeanor label now has optional keyboard-accessible help. [Desktop](docs/dia
 The four reviewed dialogue changes are archived under `openspec/changes/archive/2026-10-17-*`; their proposals, designs, completed tasks and original evaluation baseline remain available there. The canonical contracts now live under `openspec/specs/` in `stateful-npc-dialogue`, `safe-npc-performance`, `hybrid-dialogue-interface` and `npc-dialogue-naturalness`. The naturalness refinement supersedes the earlier design restriction to verbatim-core performances while retaining exact reviewed-pair validation.
 
 Final verification on 2026-10-17 passed 228 Node tests, 30 Chromium desktop/mobile tests, the production build and privacy checks. Chromium used the documented isolated-server recipe after the default API port was occupied. The user reported a successful final manual playtest. Finite authored alternatives can still repeat; these tests do not establish unrestricted AI factual validation or certify screen-reader behavior. Alice's debt annotation inconsistency and issue #3 remain open.
+
+### Greyhaven physical investigation (development)
+
+Use `node scripts/greyhaven-physical.js cli` for the offline CLI. For the browser run `node scripts/greyhaven-physical.js api` and `npm run dev:web` in separate terminals. Both use loopback and the existing API port setting. The dedicated registry exposes the five-room development case with introductory contacts and physical evidence. The normal registry continues to serve Ashcroft and the repair-dispute preview.
+
+One inspection opens a complete record. Selecting a related hotspot again reviews its passage. Nell and Bea bring their own papers to their morning stations. Their account corrections, both deduction routes and the archive-deadline and reciprocal cup checks belong to testimony implementation. Final accusations are disabled.

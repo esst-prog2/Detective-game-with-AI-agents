@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { ApiError, createSessionStore } from './investigation-sessions.js';
 
 const errors = {
+  investigation_incomplete: [409, 'Final accusations are unavailable during physical investigation.'],
   travel_unavailable: [409, 'There is no direct exit to that room.'],
   ineligible_accusation: [409, 'That contact is unavailable for accusation.'],
   accusation_unavailable: [409, 'This preview has no final accusation. Continue investigating the repair dispute.'],

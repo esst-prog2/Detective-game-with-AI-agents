@@ -29,7 +29,7 @@ export default function App() {
       else document.querySelector('h1[tabindex="-1"]')?.focus();
     }
   });
-  function accuse(id) { if (canAct && state.case?.mode !== 'preview') { accusationTrigger.current = document.activeElement; setAccusing({ id }); } }
+  function accuse(id) { if (canAct && state.snapshot?.investigationStage !== 'physical' && state.case?.mode !== 'preview') { accusationTrigger.current = document.activeElement; setAccusing({ id }); } }
   useEffect(() => { if (!accusing) document.querySelector('h1[tabindex="-1"]')?.focus(); }, [state.screen, state.snapshot?.currentLocationId]);
   if (!state.snapshot) return <MainMenu />;
   return <div className="game-shell"><a className="skip-link" href="#main">Skip to investigation</a><GameNavigation onNewCase={() => setChoosingCase(true)} />
@@ -38,8 +38,8 @@ export default function App() {
       <PreviewNotice />
       {state.screen === 'locations' ? <LocationSelection /> : state.screen === 'suspects' ? <SuspectOverview onAccuse={accuse} /> : state.screen === 'journal' ? <EvidenceJournal /> : state.screen === 'conclusion' ? <CaseConclusion /> : <InvestigationScreen key={state.snapshot.currentLocationId} onAccuse={accuse} />}
     </main>
-    <footer className="game-footer"><span>{state.case?.mode === 'preview' ? 'GREYHAVEN PREVIEW' : 'ASHCROFT MANOR'}</span><span>Review your notes anywhere. Visit a room to question its inhabitants.</span><button onClick={() => dispatch({ type: 'NAVIGATE', screen: state.endedKnown ? 'conclusion' : 'suspects' })}>Back to case overview ↑</button></footer>
-    {accusing && state.case?.mode !== 'preview' && <AccusationDialog initialId={accusing.id} onClose={closeDialog} />}
+    <footer className="game-footer"><span>{state.snapshot?.investigationStage === 'physical' ? 'GREYHAVEN' : state.case?.mode === 'preview' ? 'GREYHAVEN PREVIEW' : 'ASHCROFT MANOR'}</span><span>Review your notes anywhere. Visit a room to question its inhabitants.</span><button onClick={() => dispatch({ type: 'NAVIGATE', screen: state.endedKnown ? 'conclusion' : 'suspects' })}>Back to case overview ↑</button></footer>
+    {accusing && state.snapshot?.investigationStage !== 'physical' && state.case?.mode !== 'preview' && <AccusationDialog initialId={accusing.id} onClose={closeDialog} />}
     {choosingCase && <NewInvestigationDialog onClose={() => setChoosingCase(false)} />}
   </div>;
 }

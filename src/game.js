@@ -1,5 +1,5 @@
 import { caseData, TOPICS } from './data/case.js';
-import { defaultDialogueCatalog, validateDialogueCatalog, freezeCatalog } from './data/dialogue-catalog.js';
+import { defaultDialogueCatalog, validateDialogueCatalog, freezeCatalog, introductionSubjects } from './data/dialogue-catalog.js';
 import { initialDialogueState, resolveDialogue, prepareTurn, cachePerformance, publicDialogue, guidance, dialogueDiagnostics, coreAllowed } from './dialogue-state.js';
 import { validateAuthoredPerformances, offerPerformances, applyPerformance } from './authored-performances.js';
 import { validatePerformance } from './npc-performance.js';
@@ -13,6 +13,10 @@ export function validateSpatialData(data) {
   const text = (value) => typeof value === 'string' && value.trim().length > 0;
   if (!Array.isArray(data.rooms) || !data.rooms.length || !Array.isArray(data.locations)
     || !Array.isArray(data.suspects) || !Array.isArray(data.evidence)) return ['Missing spatial data.'];
+  if (data.rooms.some(room => room.description !== undefined && !text(room.description))
+    || data.evidence.some(item => item.hotspots !== undefined && (!Array.isArray(item.hotspots) || !item.hotspots.length
+      || !item.hotspots.every(text) || new Set(item.hotspots).size !== item.hotspots.length
+      || item.hotspots.length !== item.description?.split('\n\n').length))) return ['Invalid exploration descriptions.'];
   const roomIds = data.rooms.map((room) => room.id);
   const suspectIds = data.suspects.map((suspect) => suspect.id);
   const errors = [];
@@ -66,11 +70,12 @@ export function validateCase(data = caseData) {
 
 export function createInvestigation({ data = caseData, phraser = null, dialogueCatalog = defaultDialogueCatalog(data), performer = null, coordination = null, caseContext = null } = {}) {
   if (validateSpatialData(data).length) throw new Error('Invalid investigation configuration.');
+  if (data.investigationStage === 'physical' && (performer || phraser || coordination)) throw new Error('Physical investigation uses introductions only.');
   if (performer && phraser) throw new Error('Cannot combine dialogue adapters.');
   if (performer && typeof performer.perform !== 'function') throw new Error('Invalid performance adapter.');
   const mode = caseContext?.mode ?? 'full';
   if (!['full', 'preview'].includes(mode) || (mode === 'preview' && (!caseContext.previewProfile || Object.hasOwn(data, 'murdererId')))
-    || validateDialogueCatalog(dialogueCatalog, data, mode === 'preview' ? caseContext.previewProfile : null).length) throw new Error('Invalid dialogue configuration.');
+    || validateDialogueCatalog(dialogueCatalog, data, mode === 'preview' ? caseContext.previewProfile : introductionSubjects(data)).length) throw new Error('Invalid dialogue configuration.');
   if (validateAuthoredPerformances(dialogueCatalog).length) throw new Error('Invalid dialogue configuration.');
   if (dialogueCatalog.schemaVersion === 2 && (!caseContext || caseContext.id !== dialogueCatalog.policy.caseId
     || typeof caseContext.version !== 'string' || !caseContext.version)) throw new Error('Invalid disclosure case context.');
@@ -137,9 +142,10 @@ export function createInvestigation({ data = caseData, phraser = null, dialogueC
   function publicViewFrom(conversations) {
     return {
       title: data.title,
+      ...(data.investigationStage === 'physical' && { investigationStage: 'physical' }),
       victim: { name: data.victim.name, description: data.victim.description },
       locations: [...data.locations],
-      rooms: data.rooms.map(({ id, name, connections }) => ({ id, name, ...(connections && { connections: [...connections] }) })),
+      rooms: data.rooms.map(({ id, name, description, connections }) => ({ id, name, ...(description && { description }), ...(connections && { connections: [...connections] }) })),
       currentLocationId,
       suspects: data.suspects.map(({ id }) => getPublicSuspect(id)),
       evidence: listEvidence(),
@@ -294,7 +300,7 @@ export function createInvestigation({ data = caseData, phraser = null, dialogueC
   }
 
   function listEvidence() {
-    return data.evidence.map(({ id, name, locationId }) => ({ id, name, locationId }));
+    return data.evidence.map(({ id, name, locationId, hotspots }) => ({ id, name, locationId, ...(hotspots && { hotspots: [...hotspots] }) }));
   }
 
   function receivedObservations() {
@@ -329,6 +335,7 @@ export function createInvestigation({ data = caseData, phraser = null, dialogueC
     if (mode === 'preview') return rejected('accusation_unavailable', 'This preview has no final accusation. Continue investigating the repair dispute.');
     if (status === 'ended') return { ...endedError(), ended: true, result: 'rejected' };
     if (findSuspect(suspectId)?.accusationEligible === false) return rejected('ineligible_accusation', 'That contact is unavailable for accusation.');
+    if (data.investigationStage === 'physical') return rejected('investigation_incomplete', 'Final accusations are unavailable during physical investigation.');
     if (confirmed !== true) { invalidateDialogue(); return { ended: false, result: 'cancelled', text: 'The accusation was cancelled. Continue investigating.' }; }
     const suspect = findSuspect(suspectId);
     if (!suspect) return { ended: false, result: 'invalid', text: 'That suspect is not available.' };
