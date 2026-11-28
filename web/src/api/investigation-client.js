@@ -1,5 +1,6 @@
 const messages = {
   ineligible_accusation: 'That contact is unavailable for accusation.',
+  investigation_incomplete: 'Final accusations are unavailable during physical investigation.',
   travel_unavailable: 'There is no direct exit to that room.',
   accusation_unavailable: 'This preview has no final accusation. Continue investigating the repair dispute.',
   dialogue_option_unavailable: 'That conversation option is no longer available. Refresh the investigation to see current options.',
@@ -58,16 +59,16 @@ export function publicState(value) {
   const final = value.lifecycle.finalResult;
   if (value.lifecycle.status === 'ended' && (!final || final.ended !== true || !['correct', 'incorrect'].includes(final.result))) throw new Error('protocol');
   if (value.lifecycle.status === 'active' && final !== null) throw new Error('protocol');
-  const rooms = value.rooms.map(room => ({ ...identity(room),
+  const rooms = value.rooms.map(room => ({ ...identity(room), ...(room.description !== undefined && { description: string(room.description) }),
     ...(room.connections !== undefined && { connections: room.connections.map(slug) }) }));
   if (!rooms.some((room) => room.id === value.currentLocationId) || new Set(rooms.map((room) => room.id)).size !== rooms.length) throw new Error('protocol');
   const located = (entity) => { if (!rooms.some((room) => room.id === entity.locationId)) throw new Error('protocol'); return { ...identity(entity), locationId: entity.locationId }; };
   const suspects = value.suspects.map((suspect) => ({ ...located(suspect), ...(suspect.accusationEligible === false && { accusationEligible: false }), dossier: dossier(suspect.dossier) }));
-  const evidence = value.evidence.map(located);
+  const evidence = value.evidence.map(item => ({ ...located(item), ...(item.hotspots && { hotspots: item.hotspots.map(string) }) }));
   if (new Set(suspects.map((item) => item.id)).size !== suspects.length || new Set(evidence.map((item) => item.id)).size !== evidence.length) throw new Error('protocol');
   if (suspects.some((suspect) => suspect.dossier.relationships.some((edge) => edge.targetSuspectId === suspect.id || !suspects.some((target) => target.id === edge.targetSuspectId)))) throw new Error('protocol');
   return {
-    title: string(value.title), victim: { name: string(value.victim.name), description: string(value.victim.description) },
+    title: string(value.title), ...(value.investigationStage === 'physical' && { investigationStage: 'physical' }), victim: { name: string(value.victim.name), description: string(value.victim.description) },
     locations: value.locations.map(string), rooms, currentLocationId: string(value.currentLocationId), suspects, evidence,
     dialogue: dialogueView(value.dialogue, suspects, evidence, value.currentLocationId, value.lifecycle.status === 'ended'),
     lifecycle: { status: value.lifecycle.status, finalResult: final ? { ended: true, result: final.result, text: string(final.text) } : null },

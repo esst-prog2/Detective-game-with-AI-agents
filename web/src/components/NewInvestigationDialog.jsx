@@ -22,7 +22,7 @@ export default function NewInvestigationDialog({ onClose }) {
     {!cases && error && <button onClick={() => setAttempt((value) => value + 1)}>Retry case list</button>}
     {cases && <><label htmlFor="new-case">New case</label><select id="new-case" value={selected} disabled={!!state.pending} onChange={(event) => setSelected(event.target.value)}>
       {cases.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-    </select><p>{cases.find((item) => item.id === selected)?.mode === 'preview' ? 'A limited preview with no final murder accusation or verdict.' : 'A full investigation with a final accusation.'}</p>
+    </select><p>{selected === 'greyhaven' ? 'Development investigation. Physical inspection and introductions only.' : cases.find((item) => item.id === selected)?.mode === 'preview' ? 'A limited preview with no final murder accusation or verdict.' : 'A full investigation with a final accusation.'}</p>
       <button className="primary" disabled={!!state.pending} onClick={async () => {
         setError('');
         if (await client.start(selected)) onClose();

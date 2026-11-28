@@ -31,9 +31,13 @@ const prerequisites = (state, catalog, comparison) => comparison.requires.every(
   return state.npcs.get(core.suspectId)?.discussed.has(id);
 });
 
-export function dialogueOptions(catalog, state, suspectId) {
+export function dialogueOptions(catalog, state, suspectId, data) {
   const npc = state.npcs.get(suspectId);
   if (!npc) return [];
+  if (data?.investigationStage === 'physical') {
+    const core = coreFor(catalog, state, suspectId, 'relationship_with_victim');
+    return [{ id: 'ask-relationship-with-victim', label: 'Please introduce yourself.', kind: 'topic', intent: 'topic', coreId: core.id }];
+  }
   const options = [];
   if (catalog.schemaVersion === 2) for (const rule of catalog.policy.rules.filter((rule) => rule.suspectId === suspectId)) {
     const plan = policyPlan(catalog, state, rule);
@@ -56,8 +60,12 @@ export function dialogueOptions(catalog, state, suspectId) {
 export function resolveDialogue(catalog, state, data, suspectId, input) {
   const npc = state.npcs.get(suspectId);
   if (!npc) return null;
-  if (Object.hasOwn(input, 'choiceId')) return dialogueOptions(catalog, state, suspectId).find((o) => o.id === input.choiceId) ?? null;
+  if (Object.hasOwn(input, 'choiceId')) return dialogueOptions(catalog, state, suspectId, data).find((o) => o.id === input.choiceId) ?? null;
   const q = normalizeQuestion(input.question);
+  if (data.investigationStage === 'physical') {
+    return /introduce yourself|who are you/.test(q) || classifyQuestion(q) === 'relationship_with_victim'
+      ? dialogueOptions(catalog, state, suspectId, data)[0] : null;
+  }
   if (catalog.schemaVersion === 2) {
     const rule = catalog.policy.rules.find((rule) => rule.suspectId === suspectId && rule.aliases.some((alias) => normalizePolicyAlias(alias) === normalizePolicyAlias(input.question)));
     if (rule) return policyPlan(catalog, state, rule);
@@ -156,7 +164,7 @@ export function publicDialogue(catalog, state, data, status, locationId) {
     conversations: catalog.profiles.map((p) => {
       const npc = state.npcs.get(p.suspectId);
       const available = status === 'active' && data.suspects.find(s => s.id === p.suspectId)?.locationId === locationId
-        ? dialogueOptions(catalog, state, p.suspectId) : [];
+        ? dialogueOptions(catalog, state, p.suspectId, data) : [];
       const choices = available.map(({ id, label, kind }) => ({ id, label, kind }));
       const facetsById = new Map((catalog.policy?.facets ?? []).map(facet => [facet.id, facet]));
       const followUpsByStatement = new Map();
